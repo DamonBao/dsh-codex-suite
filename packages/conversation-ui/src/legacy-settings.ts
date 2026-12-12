@@ -2,7 +2,7 @@
 import { readFile, mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { parse } from 'yaml'
-import type { Context } from '@deepseek-ai/cordis'
+import { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/cordis-plugin-loader'
 import type {} from '@deepseek-ai/dsh-app-boot'
 import type {} from '@deepseek-ai/dsh-settings'
@@ -37,7 +37,7 @@ export function importLegacySettings(ctx: Context, legacyNs: string, entryId: st
   ctx.inject(['settings', 'profileContext'], child => {
     let disposed = false
     child.effect(() => () => { disposed = true })
-    void child.root.loader.await().then(async () => {
+    void child[Context.root].loader.await().then(async () => {
       const markerDir = join(child.profileContext.dir, '.plugin-settings-migrations')
       const marker = join(markerDir, `${encodeURIComponent(entryId)}.json`)
       if (await readOptional(marker) !== undefined) return

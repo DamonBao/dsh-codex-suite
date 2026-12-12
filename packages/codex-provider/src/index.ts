@@ -72,6 +72,8 @@ const DEFAULT_IMAGE_OFFLOAD_COUNT_QUANTUM = 10
 const DEFAULT_REQUEST_IMAGE_PIXEL_BUDGET = 2048 * 2048
 /** Default raw request-image byte target required by dsh-llm-pi-ai. */
 const DEFAULT_REQUEST_IMAGE_MAX_BYTES = 1024 * 1024
+/** Default divisor of the aggregate request-image budget required by dsh-llm-pi-ai. */
+const DEFAULT_REQUEST_IMAGE_BUDGET_COUNT = 20
 
 /** User-configurable provider settings. */
 export interface Options {
@@ -254,7 +256,8 @@ export function apply(ctx: Context, config: Config): void {
     maxRequestImages: DEFAULT_MAX_REQUEST_IMAGES,
     imageOffloadCountQuantum: DEFAULT_IMAGE_OFFLOAD_COUNT_QUANTUM,
     requestImagePixelBudget: DEFAULT_REQUEST_IMAGE_PIXEL_BUDGET,
-    requestImageMaxBytes: DEFAULT_REQUEST_IMAGE_MAX_BYTES,
+    requestImageBudgetCount: DEFAULT_REQUEST_IMAGE_BUDGET_COUNT,
+    maxImageBytes: DEFAULT_REQUEST_IMAGE_MAX_BYTES,
     retryPolicy: resolved.retryPolicy,
     transport: resolved.transport,
     ...resolved.timeoutMs === undefined ? {} : { timeoutMs: resolved.timeoutMs },

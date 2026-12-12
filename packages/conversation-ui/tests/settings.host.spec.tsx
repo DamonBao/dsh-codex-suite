@@ -15,7 +15,7 @@ import { CONVERSATION_SETTINGS_NS, DEFAULT_CONVERSATION_SETTINGS } from '../src/
 /** The prefix route the plugin registers on the webServer stub. */
 interface RouteRegistration {
   path: string
-  handler: (req: never, res: never) => void | Promise<void>
+  handler: (req: never, res: never, peer?: never) => void | Promise<void>
 }
 
 interface RpcReply {
@@ -110,7 +110,8 @@ async function callRpc(route: RouteRegistration, endpoint: string, payload: unkn
       ;(this as { writableEnded: boolean }).writableEnded = true
     },
   }
-  await route.handler(req as never, res as never)
+  // dsh 0.3.0: the WebServer admits the route and hands the handler its Peer.
+  await route.handler(req as never, res as never, { id: 'test-peer' } as never)
   let result: unknown
   try {
     const parsed = JSON.parse(body) as { result?: unknown }

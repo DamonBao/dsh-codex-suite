@@ -1,6 +1,7 @@
 import { createElement, useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ComponentType, type FunctionComponent } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import type { StoredEntry } from '@deepseek-ai/dsh-client-ui-slots'
+import type {} from '@deepseek-ai/dsh-client-ui-responsive/client'
 import type { ChatNodeViewProps, UseDisclosure } from '@deepseek-ai/dsh-client-ui-chat/client'
 import type { ConversationSettings } from '../settings.ts'
 import { useConversationContent } from './useConversationContent.ts'
@@ -14,14 +15,6 @@ export interface ThinkingPreference {
 }
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
-function reducedMotion(): boolean {
-  return window.matchMedia?.(REDUCED_MOTION).matches === true
-}
-function subscribeMotion(listener: () => void): () => void {
-  const query = window.matchMedia?.(REDUCED_MOTION)
-  query?.addEventListener('change', listener)
-  return () => { query?.removeEventListener('change', listener) }
-}
 
 /**
  * Enhance assistant input while delegating every visual and owner prop to the
@@ -38,7 +31,7 @@ export function enhanceNativeAssistant(
   function EnhancedAssistant(props: AssistantProps) {
     const live = useSyncExternalStore(preference.subscribe, preference.getSnapshot, preference.getSnapshot)
     const autoExpand = live.thinkAutoExpand
-    const reduced = useSyncExternalStore(subscribeMotion, reducedMotion, () => false)
+    const reduced = props.useMediaQuery(REDUCED_MOTION)
     const running = props.node.data.status === 'running'
     const blocks = props.node.data.blocks
     const source = useMemo(() => blocks.flatMap(block => {

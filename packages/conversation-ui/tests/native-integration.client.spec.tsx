@@ -92,19 +92,69 @@ function isEnhanced(component: unknown): boolean {
   return typeof component === 'function' && !('$$typeof' in (component as object))
 }
 
+/** DSH's work-details mode table, mirrored for the bench's hand-built props. */
+const POLICIES = {
+  compact: { mode: 'compact', foldCompletedTurns: true, stepGrouping: 'collapsed', liveProcessDetail: false, settledReasoningPreview: false, programCallsOpen: false },
+  standard: { mode: 'standard', foldCompletedTurns: true, stepGrouping: 'collapsed', liveProcessDetail: true, settledReasoningPreview: true, programCallsOpen: false },
+  detailed: { mode: 'detailed', foldCompletedTurns: true, stepGrouping: 'history', liveProcessDetail: true, settledReasoningPreview: true, programCallsOpen: false },
+  verbose: { mode: 'verbose', foldCompletedTurns: false, stepGrouping: 'none', liveProcessDetail: false, settledReasoningPreview: true, programCallsOpen: true },
+} as const
+
 function props(ctx: Context, text: string, options: {
   status?: 'running' | 'settled' | 'interrupted'; reasoning?: string; groupPart?: string;
   reset?: ReturnType<typeof createSnapshotStore<number>>; sessionId?: string;
+  reducedMotion?: ReturnType<typeof createSnapshotStore<boolean>>;
 } = {}): AssistantProps {
   const native = entry(ctx)
+  // DSH 0.3 node entries inject plain props; the work-details hooks come from
+  // the slot-level inject face, whose factories take (standard, hookContext).
   const injected = native.inject?.('session-1' as never) as {
-    hooks: { presentation: ReturnType<typeof createSnapshotStore<ChatPresentationPolicy>> }
+    resolveFilePath?: (path: string) => string
+    fileMentions?: (...args: never[]) => unknown
+  } | undefined
+  // The Chat view derives the live policy from its Host-backed settings; this
+  // bench reads the same configForms store and maps the mode the same way.
+  const configForms = ctx.get('configForms') as unknown as {
+    get(): {
+      getSnapshot(): { value?: { transcriptView?: string } }
+      subscribe(listener: () => void): () => void
+    }
   }
-  const policy = injected.hooks.presentation
+  const settingsStore = configForms.get()
+  // useSyncExternalStore requires a stable snapshot per state, so cache one
+  // policy object per mode instead of rebuilding it on every read.
+  const policies = new Map<string, ChatPresentationPolicy>()
+  const livePresentation = {
+    getSnapshot: (): ChatPresentationPolicy => {
+      const mode = settingsStore.getSnapshot().value?.transcriptView ?? 'standard'
+      let policy = policies.get(mode)
+      if (policy === undefined) {
+        policy = { ...POLICIES[mode as keyof typeof POLICIES], collapseTiming: 'completion', foldedReplies: 'all' } as ChatPresentationPolicy
+        policies.set(mode, policy)
+      }
+      return policy
+    },
+    subscribe: settingsStore.subscribe,
+  }
+  const usePresentationSource = (select: (value: ChatPresentationPolicy) => unknown) =>
+    select(useSyncExternalStore(livePresentation.subscribe, livePresentation.getSnapshot))
   const reset = options.reset ?? createSnapshotStore(0)
-  const hookContext = { disclosureReset: reset }
+  const useGroupAction = (_hidden: boolean, _reveal: () => void) => useRef<HTMLDivElement>(null)
+  const hookContext = {
+    turnData: undefined,
+    disclosureReset: reset,
+    useGroupAction,
+    usePresentation: usePresentationSource,
+  }
   const spec = ctx.slots.spec('conversation.chat.node')
-  const useDisclosure = spec!.inject!.hooks.disclosure({} as never, hookContext as never)
+  const hooks = (spec!.inject as {
+    hooks: Record<string, (standard: unknown, context: unknown) => unknown>
+  }).hooks
+  const reducedMotion = options.reducedMotion ?? createSnapshotStore(false)
+  const useDisclosure = hooks.disclosure!({}, hookContext)
+  const useTurnData = hooks.turnData!({}, hookContext)
+  const usePresentation = hooks.presentation!({}, hookContext)
+  const useGroupActionBound = hooks.groupAction!({}, hookContext)
   return {
     node: {
       key: 'assistant-1', id: 'assistant-1', target: 'chat', visibility: 'visible', kind: 'assistant-step', anchorSeq: 3,
@@ -119,17 +169,18 @@ function props(ctx: Context, text: string, options: {
     sessionId: options.sessionId ?? 'session-1',
     ...(options.groupPart === undefined ? {} : { groupPart: options.groupPart }),
     useDisclosure,
-    useTurnData: () => undefined,
-    usePresentation: (select: (value: ChatPresentationPolicy) => unknown) => select(useSyncExternalStore(policy.subscribe, policy.getSnapshot)),
-    useGroupAction: (_hidden: boolean, _reveal: () => void) => useRef<HTMLDivElement>(null),
+    useTurnData,
+    usePresentation,
+    useGroupAction: useGroupActionBound,
     renderSlot: (name: string, owner: Record<string, unknown>) => (
       name === 'conversation.chat.message.images'
         ? createElement('span', { 'data-test-images': '' })
         : createElement('span', { 'data-test-reasoning-body': '' }, String(owner.text ?? ''))
     ),
-    fileMentions: () => undefined,
-    resolveFilePath: (path: string) => path,
+    fileMentions: injected?.fileMentions ?? (() => undefined),
+    resolveFilePath: injected?.resolveFilePath ?? ((path: string) => path),
     useContextMenu: () => ({ getTriggerProps: () => ({}) }),
+    useMediaQuery: (_query: string) => useSyncExternalStore(reducedMotion.subscribe, reducedMotion.getSnapshot),
     openFile: vi.fn(),
     openSkill: vi.fn(), inspectCall: undefined, forkAt: vi.fn(),
     loadImage: Object.assign(async () => '', { peek: () => undefined }),
@@ -169,12 +220,10 @@ describe('native Chat integration', () => {
     expect(assistant.inject).toBeDefined()
     const nativeFace = assistant.inject!('session-1' as never) as Record<string, unknown>
     const nativeFaceAgain = assistant.inject!('session-1' as never) as Record<string, unknown>
-    // DSH 0.2.2 builds per-session resolvers on each call, so the seat wiring is
-    // compared by shape and by the shared hook source rather than by function
-    // identity across two independent inject calls.
+    // DSH 0.3 node entries inject plain per-session props; the enhancement only
+    // swaps the component, so both calls resolve the same face shape.
     expect(Object.keys(nativeFaceAgain).sort()).toEqual(Object.keys(nativeFace).sort())
-    expect((nativeFaceAgain.hooks as { presentation: unknown }).presentation)
-      .toBe((nativeFace.hooks as { presentation: unknown }).presentation)
+    expect(typeof nativeFace.resolveFilePath).toBe('function')
     await plugin.dispose()
     expect(ctx.slots.entries('conversation.view')[0]?.component).toBe(NativeView)
     expect(entry(ctx)).toBe(assistant)
@@ -335,24 +384,17 @@ describe('native Chat integration', () => {
   })
 
   it('bypasses the reveal queue when reduced motion is enabled during a stream', async () => {
-    const listeners = new Set<() => void>()
-    let reduced = false
-    vi.stubGlobal('matchMedia', () => ({
-      get matches() { return reduced },
-      addEventListener: (_event: string, listener: () => void) => listeners.add(listener),
-      removeEventListener: (_event: string, listener: () => void) => listeners.delete(listener),
-    }))
     vi.stubGlobal(CONVERSATION_BOOT_GLOBAL, { ...DEFAULT_CONVERSATION_CONFIG, mode: 'typewriter' })
+    const reducedMotion = createSnapshotStore(false)
     const { ctx } = await bench()
-    const owner = props(ctx, '')
+    const owner = props(ctx, '', { reducedMotion })
     const view = renderAssistant(ctx, owner)
     const updated = { ...owner, node: { ...owner.node, data: { ...owner.node.data, blocks: [{ kind: 'text' as const, text: 'Visible immediately' }] } } }
     view.rerender(<view.Renderer {...updated} />)
     expect(view.container.textContent).toBe('')
-    await act(async () => { reduced = true; for (const listener of listeners) listener() })
+    await act(async () => { reducedMotion.set(true) })
     expect(view.container.textContent).toBe('Visible immediately')
     view.unmount()
-    expect(listeners.size).toBe(0)
   })
 
   it('wraps a replacement assistant in place and keeps its child slots', async () => {

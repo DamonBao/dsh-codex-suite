@@ -1,6 +1,6 @@
 import { diffLines as diffTextLines } from 'diff'
 import type { ConversationNodeDefinition } from '@deepseek-ai/dsh-client-ui-conversation/client'
-import { isAppendSurfaceEvent } from '@deepseek-ai/dsh-session/surface'
+import { isAppendSurfaceEvent } from '@deepseek-ai/dsh-session/types'
 import type { TurnTailOwnerProps } from '@deepseek-ai/dsh-client-ui-chat/client'
 
 export const DELIVERABLES_DATA_KEY = 'dsh-conversation-ui-deliverables' as const
