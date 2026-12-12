@@ -40,6 +40,10 @@ export default defineConfig({
       '@deepseek-ai/dsh-client-ui-renderer/client': fileURLToPath(new URL('./tests/support/ui-renderer-client.ts', import.meta.url)),
       '@deepseek-ai/dsh-client-ui-conversation/client': fileURLToPath(new URL('./tests/support/ui-conversation-client.ts', import.meta.url)),
       '@deepseek-ai/dsh-client-locale/client': fileURLToPath(new URL('./tests/support/locale-client.ts', import.meta.url)),
+      '@deepseek-ai/dsh-client-ui-slots': fileURLToPath(new URL('./node_modules/@deepseek-ai/dsh-client-ui-slots/src/client/index.ts', import.meta.url)),
+      '@deepseek-ai/dsh-client-ui-slots/client': fileURLToPath(new URL('./node_modules/@deepseek-ai/dsh-client-ui-slots/src/client/index.ts', import.meta.url)),
+      '@deepseek-ai/dsh-client-ui-primitives': fileURLToPath(new URL('./node_modules/@deepseek-ai/dsh-client-ui-primitives/src/client/index.ts', import.meta.url)),
+      '@deepseek-ai/dsh-client-ui-primitives/client': fileURLToPath(new URL('./node_modules/@deepseek-ai/dsh-client-ui-primitives/src/client/index.ts', import.meta.url)),
     },
   },
   test: {

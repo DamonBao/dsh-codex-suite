@@ -6,10 +6,16 @@
  * routes when `webServer` appears. Its `rpc.handle` reads `webServer` from the
  * service's own context, which no longer injects it — an external caller's
  * registration dies with `cannot get property "webServer" without inject`.
- * So the plugin mounts the identical prefix route itself: the same trust fence
- * (`connection.admit`) and the same unary wire envelope the
- * Connection carrier serves, keeping the browser half's `rpc.call(channel, …)`
- * contract byte-for-byte unchanged.
+ * So the plugin mounts the identical prefix route itself with the same unary
+ * wire envelope the Connection carrier serves, keeping the browser half's
+ * `rpc.call(channel, …)` contract byte-for-byte unchanged.
+ *
+ * Since dsh 0.3.0 the WebServer enforces each route's auth policy through
+ * Connection's synchronous `webserver/authorize` listener and hands the
+ * admitted Peer to the handler. The route keeps the default `required`
+ * policy, so the plugin no longer admits the request itself: doing so would
+ * read Connection's credential sub-service (`connection.authentication`),
+ * which a plugin context only reaches after injecting it.
  */
 
 import type { IncomingMessage, ServerResponse } from 'node:http'
@@ -110,32 +116,35 @@ export function mountRpcChannel(
   if (!CHANNEL_PATTERN.test(channel) || channel === '/api') {
     throw new Error(`invalid or reserved plugin RPC channel ${JSON.stringify(channel)}`)
   }
-  ctx.inject(['connection', 'webServer'], (mountCtx) => {
+  ctx.inject(['webServer'], (mountCtx) => {
     mountCtx.effect(() => {
       const route: WebRoute = {
         kind: 'prefix',
         path: channel,
-        handler: (req, res) => serveChannelRoute(mountCtx, channel, handler, req, res),
+        handler: (req, res, peer) => serveChannelRoute(channel, handler, req, res, peer),
       }
       return mountCtx.webServer.register(route)
     }, label)
   })
 }
 
+/** The admitted Peer the Connection carrier hands to its RPC handlers. */
+type AdmittedPeer = Parameters<ConnectionRpcHandler>[3]
+
 async function serveChannelRoute(
-  mountCtx: Context,
   channel: string,
   handler: ConnectionRpcHandler,
   req: IncomingMessage,
   res: ServerResponse,
+  peer: AdmittedPeer | undefined,
 ): Promise<void> {
-  // Connection's Host/Origin fence and browser-session authentication, exactly
-  // as the carrier applies them to a dedicated channel; the admitted Peer is
-  // the handler's caller identity since dsh 0.2.1.
-  const admission = mountCtx.connection.admit(req)
-  if ('rejection' in admission) {
-    res.writeHead(admission.rejection)
-    res.end(admission.rejection === 401 ? 'unauthorized' : 'forbidden')
+  // The route keeps the WebServer's default `required` auth policy, so the
+  // carrier has already applied its Host/Origin fence and credential check and
+  // selected the caller's Peer. A composition that declares this channel
+  // anonymous would reach the handler without one.
+  if (peer === undefined) {
+    res.writeHead(401, { 'cache-control': 'no-store' })
+    res.end('unauthorized')
     return
   }
   const url = new URL(req.url ?? '/', 'http://dsh.internal')
@@ -180,7 +189,7 @@ async function serveChannelRoute(
     if (!res.writableEnded) abort.abort()
   })
   try {
-    const result = await handler(endpoint, message.payload, abort.signal, admission.peer)
+    const result = await handler(endpoint, message.payload, abort.signal, peer)
     sendJson(res, 200, { type: 'server-response', rpcId: message.rpcId, result })
   } catch (error) {
     sendText(res, 500, `handler failure: ${String(error)}`)

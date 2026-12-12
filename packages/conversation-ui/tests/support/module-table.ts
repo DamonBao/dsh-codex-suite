@@ -48,7 +48,9 @@ const externals = new Map<string, unknown>([
   ['@tanstack/react-virtual', ReactVirtual],
   ['@deepseek-ai/cordis', Cordis],
   ['@deepseek-ai/dsh-client-ui-slots', UiSlots],
+  ['@deepseek-ai/dsh-client-ui-slots/client', UiSlots],
   ['@deepseek-ai/dsh-client-ui-primitives', UiPrimitives],
+  ['@deepseek-ai/dsh-client-ui-primitives/client', UiPrimitives],
   ['@deepseek-ai/dsh-client-store', ClientStore],
 ])
 
