@@ -7,7 +7,7 @@
 
 English | [简体中文](README.zh.md)
 
-A suite of [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) plugins that brings **ChatGPT/OpenAI Codex models** and a **Codex-style conversation experience** to the DSH Web UI. Built against DSH `0.3.0-rc.1` (peer range `>=0.3.0-rc.1 <0.4.0-0`).
+A suite of [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) plugins that brings **ChatGPT/OpenAI Codex models** and a **Codex-style conversation experience** to the DSH Web UI. Built against DSH `0.3.0-rc.2` (peer range `>=0.3.0-rc.2 <0.4.0-0`).
 
 The repository is a pnpm monorepo containing two independent runtime plugins and one pure bundle package:
 
@@ -50,20 +50,20 @@ The manifest declares a packaged SVG with `icon: "./icon.svg"`. The suite and bo
 
 ## Installation
 
-Prerequisites: DeepSeek Harness (`dsh`) `>=0.3.0-rc.1 <0.4.0-0` with the `web` profile, Node.js `^24.22.3 || >=26.13.1`, pnpm 11.
+Prerequisites: DeepSeek Harness (`dsh`) `>=0.3.0-rc.2 <0.4.0-0` with the `web` profile, Node.js `^24.22.3 || >=26.13.1`, pnpm 11.
 
 **Install the whole suite (recommended):**
 
 ```sh
-dsh plugin --profile web add @jcy2387/dsh-suite@0.3.0-rc.1
+dsh plugin --profile web add @jcy2387/dsh-suite@0.3.0-rc.2
 dsh web
 ```
 
 **Or install plugins individually:**
 
 ```sh
-dsh plugin --profile web add @jcy2387/dsh-codex-provider@0.3.0-rc.1
-dsh plugin --profile web add @jcy2387/dsh-conversation-ui@0.3.0-rc.1
+dsh plugin --profile web add @jcy2387/dsh-codex-provider@0.3.0-rc.2
+dsh plugin --profile web add @jcy2387/dsh-conversation-ui@0.3.0-rc.2
 dsh web
 ```
 
@@ -138,15 +138,17 @@ The halves communicate through two narrow channels: an inline **boot-config glob
 
 Package-level docs: [codex-provider](packages/codex-provider/README.md) · [conversation-ui](packages/conversation-ui/README.en.md) · [suite](packages/all/README.md)
 
-## DSH 0.3.0-rc.1 compatibility
+## DSH 0.3.0-rc.2 compatibility
 
-The provider uses pi-ai `1.10.0` types, matching the DSH adapter, and the suite builds against the DSH `0.3.0-rc.1` closure (cordis `4.2.0`, loader `1.2.0`, schemastery `3.20.0`, React `19.3`). DSH 0.3 requires Node.js `^24.22.3 || >=26.13.1`. The Conversation UI leaves live status and scrolling to DSH and uses its localized duration units for completed Turns, including stopped and failed outcomes.
+The provider uses pi-ai `1.10.0` types, matching the DSH adapter, and the suite builds against the DSH `0.3.0-rc.2` closure (cordis `4.2.0`, loader `1.2.0`, schemastery `3.20.0`, React `19.3`). DSH 0.3 requires Node.js `^24.22.3 || >=26.13.1`. The Conversation UI leaves live status and scrolling to DSH and uses its localized duration units for completed Turns, including stopped and failed outcomes.
+
+DSH `0.3.0-rc.2` keeps every contract these plugins bind. It retires the optional `@deepseek-ai/dsh-cua-bundle` in favor of a built-in Computer use profile setting (`ui-cua.enabled`, with automatic profile migration), adds the `plugins.item.control` keyed slot, row icons, and `pluginNavigation.openItem` to the plugin manager, adjusts the session panel's activity-fold budget, and makes the agent loop accept the deprecated `agents` profile config with a warning. None of these move the seats the Codex plugins occupy, so the rc.1 source needed only the closure and version bump; the rc.2 Web app adds the built-in computer-use packages.
 
 The 0.3 client runtime turns every client UI package into a dynamic plugin: `@deepseek-ai/dsh-client-ui-slots` and `@deepseek-ai/dsh-client-ui-primitives` expose their browser factories only through their `/client` entry, so this suite loads them through the browser module table (and its Vitest alias). The assistant node hook context gained the required `usePresentation` factory, `ChatPresentationPolicy` gained `programCallsOpen`, and node renderers read `usePresentation` from their props. Media queries now come from the framework-provided `useMediaQuery` standard prop, so the client manifest injects `@deepseek-ai/dsh-client-ui-responsive`. Session surface helpers moved from `@deepseek-ai/dsh-session/surface` to `@deepseek-ai/dsh-session/types`, and the pi-ai resolved profile renamed `requestImageMaxBytes` to `maxImageBytes` beside the new `requestImageBudgetCount`.
 
 On the Host side, 0.3 WebServer routes declare an auth policy, resolve it through Connection's synchronous `webserver/authorize` listener, and hand the admitted Peer to the route handler. Both plugin RPC channels keep the default `required` policy and use that Peer instead of admitting the request themselves; calling `connection.admit` from a plugin now reads the private `connection.authentication` sub-service. Built-in General Settings rows moved into group item slots and list slots wrap each winner in a `[data-slot-item]` root; neither seat the Codex plugins occupy moves.
 
-Both plugins typecheck, pass their unit suites (127 + 61 tests), and boot in an isolated DSH `0.3.0-rc.1` Web profile: the boot graph serves both client bundles, the Conversation UI boot-config global is injected into the served HTML, and both plugin RPC channels answer through WebServer-admitted routes. A Playwright pass over that Web profile then confirmed the browser side end to end: both plugin pages and both settings cards render with live state, the eight DSH built-in languages switch live, and the console stays clean. Restart DSH after replacing an older plugin version.
+Both plugins typecheck, pass their unit suites (127 + 61 tests), and boot in an isolated DSH `0.3.0-rc.2` Web profile: the boot graph serves both client bundles, the Conversation UI boot-config global is injected into the served HTML, and both plugin RPC channels answer through WebServer-admitted routes. A Playwright pass over that Web profile then confirmed the browser side end to end: both plugin pages and both settings cards render with live state, a saved setting persists across a reload, the eight DSH built-in languages switch live, and the console stays clean. Restart DSH after replacing an older plugin version.
 
 ## DSH 0.1.7-rc.2 startup
 
