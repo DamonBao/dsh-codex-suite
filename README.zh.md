@@ -7,7 +7,7 @@
 
 [English](README.md) | 简体中文
 
-为 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）打造的插件套件：把 **ChatGPT / OpenAI Codex 模型**和 **Codex 风格的对话体验**带进 DSH Web UI。基于 DSH `0.3.0-rc.1` 构建（peer 范围 `>=0.3.0-rc.1 <0.4.0-0`）。
+为 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）打造的插件套件：把 **ChatGPT / OpenAI Codex 模型**和 **Codex 风格的对话体验**带进 DSH Web UI。基于 DSH `0.3.0-rc.2` 构建（peer 范围 `>=0.3.0-rc.2 <0.4.0-0`）。
 
 本仓库是 pnpm monorepo，包含两个相互独立的运行时插件和一个纯组合包：
 
@@ -50,20 +50,20 @@
 
 ## 安装
 
-前置条件：DeepSeek Harness（`dsh`）`>=0.3.0-rc.1 <0.4.0-0`（装有 `web` profile）、Node.js `^24.22.3 || >=26.13.1`、pnpm 11。
+前置条件：DeepSeek Harness（`dsh`）`>=0.3.0-rc.2 <0.4.0-0`（装有 `web` profile）、Node.js `^24.22.3 || >=26.13.1`、pnpm 11。
 
 **安装整套 Suite（推荐）：**
 
 ```sh
-dsh plugin --profile web add @jcy2387/dsh-suite@0.3.0-rc.1
+dsh plugin --profile web add @jcy2387/dsh-suite@0.3.0-rc.2
 dsh web
 ```
 
 **或单独安装插件：**
 
 ```sh
-dsh plugin --profile web add @jcy2387/dsh-codex-provider@0.3.0-rc.1
-dsh plugin --profile web add @jcy2387/dsh-conversation-ui@0.3.0-rc.1
+dsh plugin --profile web add @jcy2387/dsh-codex-provider@0.3.0-rc.2
+dsh plugin --profile web add @jcy2387/dsh-conversation-ui@0.3.0-rc.2
 dsh web
 ```
 
@@ -138,15 +138,17 @@ dsh web
 
 各包详细文档：[codex-provider](packages/codex-provider/README.zh.md) · [conversation-ui](packages/conversation-ui/README.md) · [suite](packages/all/README.md)
 
-## DSH 0.3.0-rc.1 兼容
+## DSH 0.3.0-rc.2 兼容
 
-Provider 使用与 DSH 适配器一致的 pi-ai `1.10.0` 类型，整套插件基于 DSH `0.3.0-rc.1` 的依赖闭包构建（cordis `4.2.0`、loader `1.2.0`、schemastery `3.20.0`、React `19.3`）。DSH 0.3 要求 Node.js `^24.22.3 || >=26.13.1`。Conversation UI 将运行状态和滚动交给 DSH，已结束的 Turn 使用其本地化时长单位，并正确显示停止和失败状态。
+Provider 使用与 DSH 适配器一致的 pi-ai `1.10.0` 类型，整套插件基于 DSH `0.3.0-rc.2` 的依赖闭包构建（cordis `4.2.0`、loader `1.2.0`、schemastery `3.20.0`、React `19.3`）。DSH 0.3 要求 Node.js `^24.22.3 || >=26.13.1`。Conversation UI 将运行状态和滚动交给 DSH，已结束的 Turn 使用其本地化时长单位，并正确显示停止和失败状态。
+
+DSH `0.3.0-rc.2` 保持本插件依赖的全部契约：可选的 `@deepseek-ai/dsh-cua-bundle` 退休为内置的 Computer use profile 设置（`ui-cua.enabled`，旧 profile 自动迁移），插件管理器新增 `plugins.item.control` keyed 插槽、行图标与 `pluginNavigation.openItem`，会话面板的活动折叠预算调整，agent loop 对已弃用的 `agents` profile 配置改为警告后忽略。这些都不改变 Codex 插件占用的席位，因此 rc.1 源码无需改动，只更新了依赖闭包与版本号；rc.2 的 Web app 加入了内置 computer-use 包。
 
 0.3 的客户端运行时把所有 client UI 包改为动态插件：`@deepseek-ai/dsh-client-ui-slots` 和 `@deepseek-ai/dsh-client-ui-primitives` 的浏览器工厂只从 `/client` 入口导出，本套件通过浏览器模块表（以及 Vitest 别名）加载它们。助手节点 hook context 新增必填的 `usePresentation` 工厂，`ChatPresentationPolicy` 新增 `programCallsOpen`，节点渲染器改为从 props 读取 `usePresentation`。媒体查询改由框架提供的 `useMediaQuery` 标准 prop 提供，因此客户端 manifest 注入 `@deepseek-ai/dsh-client-ui-responsive`。Session surface 辅助函数从 `@deepseek-ai/dsh-session/surface` 移到 `@deepseek-ai/dsh-session/types`；pi-ai 解析后的 profile 把 `requestImageMaxBytes` 改名为 `maxImageBytes`，并新增 `requestImageBudgetCount`。
 
 Host 侧，0.3 的 WebServer 路由声明鉴权策略，经 Connection 的同步 `webserver/authorize` 监听器决议，并把已准入的 Peer 交给路由处理器。两个插件的 RPC 通道保留默认 `required` 策略，直接使用该 Peer，不再自行准入请求；插件里调用 `connection.admit` 现在会读取私有的 `connection.authentication` 子服务。内置「通用设置」行移入分组 item 插槽，list 插槽给每个胜出组件包一层 `[data-slot-item]` 根节点；Codex 插件占用的席位都不受影响。
 
-两个插件均通过类型检查与单元测试（127 + 61 项），并能在隔离的 DSH `0.3.0-rc.1` Web profile 中启动：启动图正常下发两个客户端 bundle，Conversation UI 的启动配置全局变量已注入页面，两个插件的 RPC 通道均可通过 WebServer 准入的路由应答。随后在同一 Web profile 上用 Playwright 完成了浏览器端确认：两个插件页面与两张设置卡片均带真实数据正常渲染，DSH 内置的八种语言可实时切换，控制台无报错。替换旧版插件后重启 DSH。
+两个插件均通过类型检查与单元测试（127 + 61 项），并能在隔离的 DSH `0.3.0-rc.2` Web profile 中启动：启动图正常下发两个客户端 bundle，Conversation UI 的启动配置全局变量已注入页面，两个插件的 RPC 通道均可通过 WebServer 准入的路由应答。随后在同一 Web profile 上用 Playwright 完成了浏览器端确认：两个插件页面与两张设置卡片均带真实数据正常渲染，保存的设置刷新后仍然生效，DSH 内置的八种语言可实时切换，控制台无报错。替换旧版插件后重启 DSH。
 
 ## DSH 0.1.7-rc.2 启动兼容
 
